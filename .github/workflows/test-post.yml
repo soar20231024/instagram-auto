@@ -1,0 +1,61 @@
+name: Test post (image)
+on:
+  workflow_dispatch:
+    inputs:
+      image_url:
+        description: "公開画像のURL（JPEG）"
+        required: true
+      caption:
+        description: "キャプション"
+        required: false
+        default: "テスト投稿"
+      publish:
+        description: "本当に投稿する場合だけ true"
+        required: true
+        default: "false"
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create container and optionally publish
+        env:
+          TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_ID: ${{ secrets.IG_USER_ID }}
+          IMAGE_URL: ${{ inputs.image_url }}
+          CAPTION: ${{ inputs.caption }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -e
+          API="https://graph.facebook.com/v27.0"
+
+          RES=$(curl -s -X POST "$API/$IG_ID/media" \
+            --data-urlencode "image_url=$IMAGE_URL" \
+            --data-urlencode "caption=$CAPTION" \
+            --data-urlencode "access_token=$TOKEN")
+          echo "コンテナ作成の結果: $RES"
+
+          CID=$(echo "$RES" | jq -r '.id // empty')
+          if [ -z "$CID" ]; then echo "コンテナ作成に失敗しました"; exit 1; fi
+
+          S=""
+          for i in $(seq 1 12); do
+            S=$(curl -s -G "$API/$CID" \
+              --data-urlencode "fields=status_code" \
+              --data-urlencode "access_token=$TOKEN" | jq -r '.status_code')
+            echo "状態: $S"
+            if [ "$S" = "FINISHED" ]; then break; fi
+            if [ "$S" = "ERROR" ] || [ "$S" = "EXPIRED" ]; then exit 1; fi
+            sleep 5
+          done
+
+          if [ "$S" != "FINISHED" ]; then echo "処理が完了しませんでした"; exit 1; fi
+
+          if [ "$PUBLISH" = "true" ]; then
+            curl -s -X POST "$API/$IG_ID/media_publish" \
+              --data-urlencode "creation_id=$CID" \
+              --data-urlencode "access_token=$TOKEN"
+            echo ""
+          else
+            echo "投稿はしていません（publish=false）"
+          fi
