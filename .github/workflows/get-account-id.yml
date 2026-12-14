@@ -1,0 +1,15 @@
+name: Get Instagram account ID
+on: workflow_dispatch
+
+jobs:
+  get-id:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assigned Instagram accounts
+        env:
+          TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: |
+          curl -s -w "\nHTTP %{http_code}\n" -G \
+            "https://graph.facebook.com/v27.0/me/assigned_instagram_accounts" \
+            --data-urlencode "fields=id,username" \
+            --data-urlencode "access_token=$TOKEN"
