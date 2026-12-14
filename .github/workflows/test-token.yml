@@ -1,0 +1,22 @@
+name: Test token
+on: workflow_dispatch
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: A - graph.instagram.com
+        env:
+          TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: |
+          curl -s -w "\nHTTP %{http_code}\n" -G "https://graph.instagram.com/v25.0/me" \
+            --data-urlencode "fields=user_id,username" \
+            --data-urlencode "access_token=$TOKEN"
+
+      - name: B - graph.facebook.com
+        env:
+          TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: |
+          curl -s -w "\nHTTP %{http_code}\n" -G "https://graph.facebook.com/v25.0/me" \
+            --data-urlencode "fields=id,name" \
+            --data-urlencode "access_token=$TOKEN"
